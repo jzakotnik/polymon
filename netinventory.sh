@@ -63,9 +63,9 @@ asuser() {
 }
 
 main() {
-  echo "# $(hostname)"
+  echo "# $NAME"
   echo
-  echo "Erstellt: $(date '+%Y-%m-%d %H:%M')  ·  netinventory v$VERSION  ·  Benutzer: $(id -un)  ·  root-Rechte: $([ $CAN_ROOT = 1 ] && echo ja || echo nein)"
+  echo "Erstellt: $(date '+%Y-%m-%d %H:%M')  ·  netinventory v$VERSION  ·  Benutzer: $(id -un)  ·  root-Rechte: $([ $CAN_ROOT = 1 ] && echo ja || echo nein)${MID:+  ·  Kennung: $MID}"
 
   # ------------------------------------------------------------------ System
   sec "System"
@@ -533,12 +533,16 @@ PY
   echo "_Ende der Inventur von $(hostname)._"
 }
 
+# Name im Dashboard und eine feste Kennung, falls zwei Rechner gleich heissen (nur ein Hash der machine-id)
+NAME=$(printf '%s' "${INVENTORY_NAME:-$(hostname)}" | tr -c 'A-Za-z0-9._\n-' '-')
+MID=""; [ -s /etc/machine-id ] && MID=$(sha256sum /etc/machine-id | cut -c1-16)
+
 OUT=$(mktemp)
 main 2>&1 | mask >"$OUT"
 cat "$OUT"
 if [ -n "${PUSH_URL:-}" ] && [ -n "${PUSH_TOKEN:-}" ]; then
   if curl -fsS --max-time 30 -X POST -H "Authorization: Bearer $PUSH_TOKEN" -H "Content-Type: text/markdown" \
-       -H "X-Host: $(hostname)" --data-binary @"$OUT" "$PUSH_URL" >/dev/null; then
+       -H "X-Host: $NAME" --data-binary @"$OUT" "$PUSH_URL" >/dev/null; then
     echo "-> an Sammler gesendet" >&2
   else
     echo "-> Senden an den Sammler fehlgeschlagen" >&2

@@ -360,7 +360,7 @@ def make_server(app, bind, port):
                 return no(400, "Das ist keine Inventur von netinventory.sh")
             if self.headers.get("X-Host", host) != host:
                 return no(400, "X-Host passt nicht zur Inventur")
-            changes = app.store.add(host, text, time.time())
+            host, changes = app.store.add(host, text, time.time())
             self.send(200, json.dumps({"host": host, "aenderungen": len(changes)}) + "\n", "application/json")
 
     return ThreadingHTTPServer((bind, port), Handler)

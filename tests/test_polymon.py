@@ -5,6 +5,7 @@ import json
 import tempfile
 import threading
 import unittest
+from contextlib import closing
 from pathlib import Path
 
 from polymon import inventory
@@ -29,7 +30,7 @@ class Base(unittest.TestCase):
         for a, b in edits:
             self.assertIn(a, text)
             text = text.replace(a, b)
-        return [(c["art"], c["kategorie"], c["was"]) for c in self.store.add("testpi", text, 2000)]
+        return [(c["art"], c["kategorie"], c["was"]) for c in self.store.add("testpi", text, 2000)[1]]
 
     def data(self, cat):
         return self.store.hosts()[0]["state"][cat]["data"]
@@ -74,13 +75,13 @@ class Diff(Base):
         line = "Handy | 192.0.2.52 | 02:00:00:00:00:12 | X | AP Flur"
         self.assertEqual(self.diff((line, line.replace("Flur", "Keller"))), [])
         self.assertIn("neu", [c["art"] for c in self.store.add(
-            "testpi", SAMPLE.replace("Handy", "Fremd").replace("00:12 |", "00:99 |"), 3000)])
+            "testpi", SAMPLE.replace("Handy", "Fremd").replace("00:12 |", "00:99 |"), 3000)[1]])
 
     def test_lost_root_keeps_state(self):
         head, tail = SAMPLE.split("[pm2 von demo]", 1)
         text = (head + "(kein pm2)" + tail[tail.index("\n```"):]).replace("root-Rechte: ja", "root-Rechte: nein")
         self.store.add("testpi", SAMPLE, 1000)
-        self.assertEqual(self.store.add("testpi", text, 2000), [])
+        self.assertEqual(self.store.add("testpi", text, 2000)[1], [])
         self.assertIn("demo/web", self.data("pm2"))
 
     def test_vulnerability_fixed_and_failed_audit(self):
@@ -90,11 +91,11 @@ class Diff(Base):
         for l in SAMPLE.splitlines():
             if "| https://github.com/advisories" in l:
                 failed = failed.replace(l + "\n", "")
-        self.assertEqual(self.store.add("testpi", failed, 3000), [])
+        self.assertEqual(self.store.add("testpi", failed, 3000)[1], [])
         self.assertIn("web: qs", self.data("schwachstellen"))
         self.assertEqual(self.data("audit")["web"]["hoch"], 1)
-        self.assertEqual(self.store.add("testpi", failed, 4000), [])
-        self.assertEqual([c["was"] for c in self.store.add("testpi", SAMPLE, 5000)], ["web: lodash"])
+        self.assertEqual(self.store.add("testpi", failed, 4000)[1], [])
+        self.assertEqual([c["was"] for c in self.store.add("testpi", SAMPLE, 5000)[1]], ["web: lodash"])
 
     def test_new_project_does_not_flood(self):
         new = "[api | /home/demo/api | geprüft]\nqs | high | x | y | -\n[web |"
@@ -109,6 +110,41 @@ class Diff(Base):
         db = self.store._db()
         self.assertEqual(db.execute("SELECT count(*) FROM snapshots").fetchone()[0], 3)
         db.close()
+
+
+class SameName(Base):
+    def push(self, name, ip, ts, mid=None):
+        text = SAMPLE.replace("# testpi", f"# {name}", 1).replace("192.0.2.10", ip)
+        if mid:
+            text = text.replace("root-Rechte: ja", f"root-Rechte: ja  ·  Kennung: {mid}")
+        return self.store.add(name, text, ts)[0]
+
+    def names(self):
+        return [h["name"] for h in self.store.hosts()]
+
+    def test_two_servers_with_same_hostname(self):
+        self.assertEqual(self.push("ubuntu", "1.2.3.4", 1), "ubuntu-1.2.3.4")
+        self.assertEqual(self.push("ubuntu", "5.6.7.8", 2), "ubuntu-5.6.7.8")
+        self.assertEqual(self.push("ubuntu", "1.2.3.4", 3, "aaaaaaaaaaaaaaaa"), "ubuntu-1.2.3.4")
+        # gleiche machine-id (geklontes Abbild): die öffentliche IP trennt trotzdem
+        self.assertEqual(self.push("ubuntu", "5.6.7.8", 4, "aaaaaaaaaaaaaaaa"), "ubuntu-5.6.7.8")
+        self.assertEqual(self.names(), ["ubuntu-1.2.3.4", "ubuntu-5.6.7.8"])
+
+    def test_lan_hosts_by_id_not_by_dhcp_address(self):
+        a, b = "a" * 16, "b" * 16
+        self.assertEqual(self.push("pi", "192.168.1.5", 1, a), "pi")
+        self.assertEqual(self.push("pi", "192.168.1.9", 2, a), "pi")
+        self.assertEqual(self.push("pi", "192.168.1.6", 3, b), "pi-192.168.1.6")
+        self.assertEqual(self.push("pi", "192.168.1.7", 4, b), "pi-192.168.1.6")
+
+    def test_existing_entry_stays_with_its_server(self):
+        self.push("web", "1.2.3.4", 1)
+        with closing(self.store._db()) as db, db:  # Stand aus der Version ohne diese Unterscheidung
+            db.execute("DELETE FROM ident")
+        self.assertEqual(self.push("web", "5.6.7.8", 2), "web-5.6.7.8")
+        self.assertEqual(self.push("web", "1.2.3.4", 3), "web")
+        self.assertTrue(self.store.remove("web"))
+        self.assertEqual(self.names(), ["web-5.6.7.8"])
 
 
 class Warn(Base):
