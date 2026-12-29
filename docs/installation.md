@@ -120,7 +120,7 @@ Lief die Inventur bisher unter pm2, entferne sie dort: `pm2 delete netinventory 
 ### Zwei Rechner mit gleichem Namen
 
 Der Sammler hält sie an der öffentlichen IP oder an einer Kennung auseinander (ein Hash der machine-id) und hängt die
-IP an den Namen, z. B. `ubuntu-203.0.113.7`. Schöner wird es mit einer Zeile `INVENTORY_NAME=mein-name` in
+IP an den Namen, z. B. `ubuntu-203.0.113.7`. Soll im Dashboard die Domain stehen, ergänze eine Zeile `INVENTORY_NAME=example.com` in
 `netinventory.env`. Den alten Eintrag unter dem vorigen Namen löschst du wie unter „Betrieb“ beschrieben.
 
 ## Wenn etwas nicht geht
