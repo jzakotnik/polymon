@@ -12,19 +12,9 @@ Inventuren enthalten private Netzwerkdetails und gehören nicht ins Repo. Die Te
     python3 -m polymon import ~/inventory-*.md                          # vorhandene Dateien einlesen
     python3 -m unittest                                                 # Tests
 
-## Sammler installieren
+## Installieren
 
-    sudo useradd --system --home /var/lib/polymon --shell /usr/sbin/nologin polymon
-    sudo mkdir -p /opt/polymon && sudo cp -r polymon /opt/polymon/
-    echo "POLYMON_TOKEN=$(openssl rand -hex 32)" | sudo install -m 600 /dev/stdin /etc/polymon.env
-    sudo python3 -m venv /opt/polymon/venv
-    sudo /opt/polymon/venv/bin/pip install anthropic                    # nur für die Analyse
-    sudo cp deploy/polymon.service /etc/systemd/system/
-    sudo systemctl daemon-reload && sudo systemctl enable --now polymon
-    sudo htpasswd -c /etc/nginx/polymon.htpasswd admin                  # Paket apache2-utils
-
-Dann `deploy/nginx.conf` in den server-Block übernehmen, `sudo nginx -t`, nginx neu laden.
-Der Dienst lauscht nur auf 127.0.0.1. Ohne Basic-Auth in nginx wäre das Dashboard öffentlich.
+Schritt für Schritt mit Token, nginx, HTTPS und Cron: [docs/installation.md](docs/installation.md)
 
 ## Claude-Analyse
 
@@ -32,18 +22,6 @@ Der Dienst lauscht nur auf 127.0.0.1. Ohne Basic-Auth in nginx wäre das Dashboa
 neu starten. Die Analyse läuft nur beim Klick auf „Neu analysieren“, nie von selbst. Dabei geht der komplette Stand
 aller Hosts an die Claude API, auch IP-Adressen und Gerätenamen. Modell: `claude-opus-5-6` (setzt 30 Tage
 Datenaufbewahrung bei Anthropic voraus); lehnt es eine Anfrage ab, springt automatisch ein Ersatzmodell ein.
-
-## Hosts anbinden
-
-`netinventory.sh` nach `/usr/local/bin` kopieren (ausführbar) und `/etc/netinventory.env` mit Rechten 600 anlegen:
-
-    PUSH_URL=https://DOMAIN/api/inventory
-    PUSH_TOKEN=...
-    # nur auf dem Host mit UniFi: UNIFI_API_KEY=...
-
-Root-Cron, z. B. in `/etc/cron.d/netinventory`:
-
-    17 6 * * * root set -a; . /etc/netinventory.env; /usr/local/bin/netinventory.sh >/dev/null
 
 ## Einstellungen des Sammlers
 

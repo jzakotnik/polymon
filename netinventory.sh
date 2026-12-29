@@ -27,10 +27,10 @@ VERSION=2
 have() { command -v "$1" >/dev/null 2>&1; }
 
 # Unter Cron fehlt der Pfad von nvm: neueste installierte Node-Version ergänzen
-if ! have npm; then
-  nb=$(ls -d "${HOME:-/root}"/.nvm/versions/node/*/bin 2>/dev/null | sort -V | tail -1)
-  [ -n "$nb" ] && PATH="$nb:$PATH"
-fi
+NVMPATH='nb=$(ls -d "${HOME:-/root}"/.nvm/versions/node/*/bin 2>/dev/null | sort -V | tail -1)
+[ -n "$nb" ] && PATH="$PATH:$nb"
+'
+eval "$NVMPATH"
 
 SUDO=""; CAN_ROOT=0
 if [ "$(id -u)" -eq 0 ]; then CAN_ROOT=1
@@ -49,11 +49,14 @@ mask() {
 # Befehl als anderer Benutzer ausführen (braucht root oder sudo -n)
 asuser() {
   local u=$1; shift
-  local rt="/run/user/$(id -u "$u" 2>/dev/null)"
+  local rt="/run/user/$(id -u "$u" 2>/dev/null)" home
+  home=$(getent passwd "$u" | cut -d: -f6)
+  # eigenes HOME (nvm, npm-Cache), aber keine Zugangsdaten weitergeben
+  set -- env -u PUSH_TOKEN -u UNIFI_API_KEY HOME="$home" XDG_RUNTIME_DIR="$rt" "$@"
   if [ "$(id -u)" -eq 0 ]; then
-    runuser -u "$u" -- env XDG_RUNTIME_DIR="$rt" "$@"
+    runuser -u "$u" -- "$@"
   elif [ -n "$SUDO" ]; then
-    sudo -n -u "$u" env XDG_RUNTIME_DIR="$rt" "$@"
+    sudo -n -u "$u" "$@"
   else
     return 1
   fi
@@ -187,7 +190,7 @@ PY
     if [ "$u" = "$(id -un)" ] && have pm2; then
       json=$(PM2_HOME="$d" pm2 jlist 2>/dev/null)
     elif [ $CAN_ROOT = 1 ]; then
-      json=$(cd / && asuser "$u" env PM2_HOME="$d" bash -lc 'pm2 jlist' 2>/dev/null)
+      json=$(cd / && asuser "$u" env PM2_HOME="$d" bash -lc "$NVMPATH pm2 jlist" 2>/dev/null)
     fi
     have python3 && AUDITLIST="$AUDITLIST" PMUSER="$u" SSDATA="$SSDATA" python3 -c "$PM2PY" "$d" <<<"$json"
   done
@@ -200,10 +203,6 @@ PY
     # Läuft als Besitzer des Projekts: Lockfile im Ordner oder darüber suchen, dann prüfen
     AUDITSH=$(cat <<'SH'
 have() { command -v "$1" >/dev/null 2>&1; }
-if ! have npm; then
-  nb=$(ls -d "$HOME"/.nvm/versions/node/*/bin 2>/dev/null | sort -V | tail -1)
-  [ -n "$nb" ] && PATH="$nb:$PATH"
-fi
 d=$1
 while :; do
   for f in package-lock.json npm-shrinkwrap.json pnpm-lock.yaml yarn.lock; do
@@ -260,14 +259,14 @@ elif isinstance(d.get('advisories'), dict):              # pnpm und npm 6
                      'noch keine' if pv in ('', '<0.0.0') else pv, a.get('url', '-')))
 else:
     e = d.get('error')
-    fail((e.get('summary') or e.get('code')) if isinstance(e, dict) else d.get('message') or 'unerwartete Antwort')
+    fail((isinstance(e, dict) and (e.get('summary') or e.get('code') or e.get('detail'))) or d.get('message') or 'npm audit ohne Ergebnis, Registry erreichbar?')
 print(f"[{app} | {root} | geprüft]")
 for r in sorted(rows): print(' | '.join(clean(x) or '-' for x in r))
 PY
 )
     while IFS=$'\t' read -r u app cwd; do
-      if [ "$u" = "$(id -un)" ]; then raw=$(bash -lc "$AUDITSH" _ "$cwd" 2>/dev/null </dev/null)
-      else raw=$(cd / && asuser "$u" bash -lc "$AUDITSH" _ "$cwd" 2>/dev/null </dev/null); fi
+      if [ "$u" = "$(id -un)" ]; then raw=$(bash -lc "$NVMPATH$AUDITSH" _ "$cwd" 2>/dev/null </dev/null)
+      else raw=$(cd / && asuser "$u" bash -lc "$NVMPATH$AUDITSH" _ "$cwd" 2>/dev/null </dev/null); fi
       python3 -c "$AUDITPY" "$app" "$cwd" <<<"$raw"
     done < <(sort -u "$AUDITLIST")
     endsec
