@@ -114,7 +114,8 @@ def host_icon(h):
 
 
 def network_map(hosts, levels):
-    """Baum: Internet, darunter Cloud-Server und Router, darunter UniFi-Geräte und Hosts.
+    """Baum von links nach rechts: Internet, Cloud-Server und Router, UniFi-Geräte und Hosts.
+    Blätter stehen untereinander, so bleibt die Karte auch bei vielen Geräten schmal und lesbar.
     levels: {Hostname: 'kritisch' | 'warnung' | ''}"""
     nodes = {"net": dict(name="Internet", sub="", icon="globe", kids=[], level="", href="", dash=False)}
 
@@ -157,42 +158,45 @@ def network_map(hosts, levels):
             placed.add(m)
     for h in home:
         ips = set(host_ips(h))
-        c = next((c for c in clients.values() if c["online"] and c.get("IP") in ips), None)
+        online = [c for c in clients.values() if c["online"]]
+        c = next((c for c in online if c.get("IP") in ips), None) or next(
+            (c for c in online if c["Name"].lower() == h["name"].lower()), None)  # UniFi kennt nicht jede IP
         mac = by_name.get(re.sub(r":Port.*", "", c["an"])) if c else None
         add("h:" + h["name"], "d:" + mac if mac else "gw", name=h["name"], icon=host_icon(h),
             sub=next(iter(ips), ""), level=levels.get(h["name"], ""), href="host?" + quote(h["name"]))
         nodes["h:" + h["name"]]["dash"] = bool(c and not c["Kabel"])
 
-    W, H, GX, GY, cursor = 166, 50, 14, 38, 0
+    W, H, GX, GY, cursor = 192, 52, 30, 10, 0
 
     def place(k, depth):
         nonlocal cursor
         n = nodes[k]
-        n["y"] = depth * (H + GY)
+        n["x"] = depth * (W + GX)
         if n["kids"]:
+            n["kids"].sort(key=lambda kid: not nodes[kid]["kids"])  # Zweige vor Einzelgeräten
             for kid in n["kids"]:
                 place(kid, depth + 1)
-            n["x"] = (nodes[n["kids"][0]]["x"] + nodes[n["kids"][-1]]["x"]) / 2
+            n["y"] = nodes[n["kids"][0]]["y"]
         else:
-            n["x"] = cursor
-            cursor += W + GX
+            n["y"] = cursor
+            cursor += H + GY
 
     place("net", 0)
-    width, height = max(cursor - GX, W), max(n["y"] for n in nodes.values()) + H
+    width, height = max(n["x"] for n in nodes.values()) + W, max(cursor - GY, H)
     links = boxes = ""
     for n in nodes.values():
         for kid in n["kids"]:
             k = nodes[kid]
-            x1, y1, x2, y2 = n["x"] + W / 2, n["y"] + H, k["x"] + W / 2, k["y"]
+            x1, y1, x2, y2 = n["x"] + W, n["y"] + H / 2, k["x"], k["y"] + H / 2
             links += (f"<path class='link{' dash' if k['dash'] else ''}' "
-                      f"d='M{x1:.0f} {y1}C{x1:.0f} {y1 + 20} {x2:.0f} {y2 - 20} {x2:.0f} {y2}'/>")
-        short = n["name"] if len(n["name"]) <= 14 else n["name"][:13] + "…"
+                      f"d='M{x1:.0f} {y1:.0f}H{x1 + GX / 2:.0f}V{y2:.0f}H{x2:.0f}'/>")
+        short = n["name"] if len(n["name"]) <= 18 else n["name"][:17] + "…"
         box = (f"<g class='node {n['level']}' transform='translate({n['x']:.0f} {n['y']})'>"
                f"<title>{escape(n['name'])} {escape(n['sub'])}</title><rect width={W} height={H} rx=12 />"
-               f"<svg x=10 y=14 width=22 height=22 viewBox='0 0 24 24' class=i><path d='{ICONS[n['icon']]}'/></svg>"
-               f"<text x=40 y={22 if n['sub'] else 30}>{escape(short)}</text>"
-               f"<text class=sub x=40 y=38>{escape(n['sub'])}</text>"
-               + (f"<circle class=dot cx={W - 12} cy=12 r=5 />" if n["href"] or n["level"] else "") + "</g>")
+               f"<svg x=10 y=15 width=22 height=22 viewBox='0 0 24 24' class=i><path d='{ICONS[n['icon']]}'/></svg>"
+               f"<text x=40 y={23 if n['sub'] else 31}>{escape(short)}</text>"
+               f"<text class=sub x=40 y=41>{escape(n['sub'])}</text>"
+               + (f"<circle class=dot cx={W - 11} cy=11 r=5 />" if n["href"] or n["level"] else "") + "</g>")
         boxes += f"<a href='{n['href']}'>{box}</a>" if n["href"] else box
-    return (f"<div class=map><svg viewBox='-2 -2 {width + 4:.0f} {height + 4}' style='min-width:{min(width, 1100):.0f}px;"
-            f"max-width:{width * 1.15:.0f}px' role=img aria-label='Netzkarte'>{links}{boxes}</svg></div>")
+    return (f"<div class=map><svg viewBox='-2 -2 {width + 4:.0f} {height + 4:.0f}' style='min-width:{width * .85:.0f}px;"
+            f"max-width:{width + 4:.0f}px' role=img aria-label='Netzkarte'>{links}{boxes}</svg></div>")
