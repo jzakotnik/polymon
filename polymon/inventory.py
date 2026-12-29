@@ -5,6 +5,7 @@ Jede Kategorie ist ein dict {Schlüssel: {Feld: Wert}} oder None. None heißt
 damit fehlende Rechte nicht wie verschwundene Dienste aussehen.
 """
 import datetime as dt
+import ipaddress
 import re
 
 SECTION = re.compile(r"^## (.+?)\n\n```\n(.*?)^```$", re.M | re.S)
@@ -39,6 +40,17 @@ MEDIA_SUFFIX = re.compile(r"@.*$")
 def hostname(text):
     m = re.match(r"\s*# (\S+)\s*$", text.split("\n", 1)[0])
     return m.group(1) if m else None
+
+
+def machine_id(text):
+    m = re.search(r"^Erstellt: .*Kennung: ([0-9a-f]{8,64})\b", text, re.M)
+    return m.group(1) if m else None
+
+
+def public_ips(netz):
+    """Öffentliche Adressen aus der Kategorie netz; private wechseln per DHCP."""
+    ips = (a.split("/")[0] for v in (netz or {}).values() for a in v["Adresse"].split(", "))
+    return {i for i in ips if ipaddress.ip_address(i).is_global}
 
 
 def created(text):

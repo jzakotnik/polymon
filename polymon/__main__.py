@@ -55,7 +55,8 @@ def main():
             docs.append((min(made.replace(tzinfo=TZ).timestamp(), time.time()), host, text))
         for ts, host, text in sorted(docs):
             try:
-                print(f"{host}: {len(store.add(host, text, ts))} Änderungen")
+                name, changes = store.add(host, text, ts)
+                print(f"{name}: {len(changes)} Änderungen")
             except Outdated as e:
                 print(e, file=sys.stderr)
                 failed = True
