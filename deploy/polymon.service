@@ -1,0 +1,20 @@
+[Unit]
+Description=polymon Sammler und Dashboard
+After=network.target
+
+[Service]
+User=polymon
+WorkingDirectory=/opt/polymon
+EnvironmentFile=/etc/polymon.env
+Environment=POLYMON_DB=/var/lib/polymon/polymon.db
+ExecStart=/opt/polymon/venv/bin/python -m polymon serve
+StateDirectory=polymon
+StateDirectoryMode=0700
+Restart=on-failure
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target
