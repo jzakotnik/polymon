@@ -119,6 +119,7 @@ sobald der Test geklappt hat.
 | `error: 404` | `PUSH_URL` muss auf `/api/inventory` enden |
 | `error: 502` | Dienst läuft nicht: `sudo journalctl -u polymon -n 50` |
 | keine Ausgabe zum Senden | `PUSH_URL` oder `PUSH_TOKEN` fehlt in `/etc/netinventory.env` |
+| pm2 eines Benutzers fehlt | Cron muss als root laufen. Gefunden wird `.pm2` im Home jedes Benutzers, ein eigenes `PM2_HOME` nicht |
 | pm2-Projekt „nicht geprüft“ | Grund steht auf der Seite Schwachstellen, meist fehlt die Lock-Datei |
 | Analyse schlägt fehl | Schlüssel und Guthaben prüfen, Details: `sudo journalctl -u polymon` |
 

@@ -182,7 +182,9 @@ else:
         print(f"(pm2 nicht lesbar: {ex})")
 PY
 )
-  for d in $(ls -d /home/*/.pm2 /root/.pm2 2>/dev/null); do
+  # Homes aller Benutzer, auch ausserhalb von /home (z. B. eigene Dienst-Benutzer)
+  for d in $({ getent passwd | awk -F: '$6!=""{print $6"/.pm2"}'; ls -d /home/*/.pm2 /root/.pm2; } 2>/dev/null | sed 's#//*#/#g' | sort -u); do
+    [ -d "$d" ] || continue
     any=1
     u=$(stat -c %U "$d" 2>/dev/null)
     echo "[pm2 von $u]"
