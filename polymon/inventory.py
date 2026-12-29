@@ -105,6 +105,8 @@ def _pm2(lines):
             n = 2
             while key in out:  # Cluster-Modus: mehrere Prozesse mit gleichem Namen
                 key, n = f"{base} #{n}", n + 1
+            if state == "stopped" and name.strip() == "netinventory":
+                state = "beendet"  # läuft nur kurz nach Zeitplan
             out[key] = {"Zustand": "läuft" if state == "online" else state, "Laufzeit": up, "RAM": mem,
                         "Neustarts": restarts, "Ports": "" if ports == "-" else ports, "Ordner": cwd}
     return out

@@ -14,12 +14,12 @@ Inventuren enthalten private Netzwerkdetails und gehören nicht ins Repo. Die Te
 
 ## Installieren
 
-Schritt für Schritt mit Token, nginx, HTTPS und Cron: [docs/installation.md](docs/installation.md)
+Alles im geklonten Ordner, gestartet mit pm2: [docs/installation.md](docs/installation.md)
 
 ## Claude-Analyse
 
-`ANTHROPIC_API_KEY=...` in `/etc/polymon.env` eintragen (Schlüssel aus https://platform.claude.com) und den Dienst
-neu starten. Die Analyse läuft nur beim Klick auf „Neu analysieren“, nie von selbst. Dabei geht der komplette Stand
+`ANTHROPIC_API_KEY=...` in `polymon.env` im Projektordner eintragen (Schlüssel aus https://platform.claude.com) und
+`pm2 restart polymon` ausführen. Die Analyse läuft nur beim Klick auf „Neu analysieren“, nie von selbst. Dabei geht der komplette Stand
 aller Hosts an die Claude API, auch IP-Adressen und Gerätenamen. Modell: `claude-opus-5-6` (setzt 30 Tage
 Datenaufbewahrung bei Anthropic voraus); lehnt es eine Anfrage ab, springt automatisch ein Ersatzmodell ein.
 

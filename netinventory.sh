@@ -215,6 +215,8 @@ while :; do
   d=$(dirname "$d")
 done
 [ -n "$f" ] || d=$1
+# Kein Node-Projekt (z. B. Python- oder Shell-Skript unter pm2): gar nicht erst auflisten
+[ -z "$f" ] && [ -r "$1" ] && [ -x "$1" ] && [ ! -f "$1/package.json" ] && { echo skip; exit 0; }
 printf '\n@@%s\t%s\n' "$d" "$f"
 cd "$d" 2>/dev/null || exit 0
 case $f in
@@ -232,6 +234,7 @@ clean = lambda s: ' '.join(str(s).replace('|', '/').split())
 def fail(msg):
     print(f"[{app} | {root or cwd} | nicht geprüft: {clean(msg)[:150]}]"); sys.exit()
 if not raw: fail('keine Rechte')
+if raw.strip() == 'skip': sys.exit()
 if not lock: fail('keine Lock-Datei gefunden')
 if lock == 'yarn.lock': fail('yarn wird nicht unterstützt')
 try: d = json.loads(body[body.index('{'):])
