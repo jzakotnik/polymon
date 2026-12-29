@@ -1,8 +1,8 @@
 # polymon installieren
 
-Alles liegt im geklonten Ordner `~/polymon`, gestartet wird mit pm2. Code, Einstellungen, Datenbank und die
-Python-Umgebung bleiben dort. Außerhalb liegen nur die nginx-Konfiguration samt Passwortdatei auf dem Sammler und
-der Autostart von pm2.
+Alles liegt im geklonten Ordner `~/polymon`. Der Sammler läuft unter pm2, das Push-Skript per Crontab. Code, Einstellungen, Datenbank und die
+Python-Umgebung bleiben dort. Außerhalb liegen nur die nginx-Konfiguration samt Passwortdatei und der Autostart von
+pm2 auf dem Sammler sowie der Crontab-Eintrag von root auf jedem Host.
 
 Es gibt zwei Rollen: **Der Sammler** läuft einmal auf einem Server mit öffentlicher Domain und zeigt das Dashboard.
 **Die Hosts** sind alle Rechner, die überwacht werden, auch der Sammler selbst. Sie schicken einmal am Tag ihre
@@ -96,34 +96,26 @@ Auf dem Sammler selbst ist `PUSH_URL=http://127.0.0.1:8420/api/inventory`. Auf d
 zusätzlich `UNIFI_API_KEY` setzen (UniFi Network > Settings > Control Plane > Integrations). Ohne ihn fehlen
 Access Points und Switches in der Netzkarte.
 
-### 2. Täglich mit pm2
+### 2. Testen
 
 ```bash
-sudo -n true && echo "sudo ohne Passwort: ja"
+sudo ~/polymon/deploy/inventory.sh             # erwartet: -> an Sammler gesendet
 ```
 
-**Antwortet es mit „ja“**, übernimmt pm2 den Zeitplan:
+### 3. Täglich per Crontab von root
+
+Das Push-Skript läuft immer als root, damit es auch die Apps anderer Benutzer sieht, z. B. eines eigenen
+opencode-Benutzers. Diese Zeile trägt es ein (und ersetzt einen früheren Eintrag), ausgeführt als dein normaler Benutzer:
 
 ```bash
-pm2 start deploy/inventory.sh --name netinventory --no-autorestart --cron-restart "17 6 * * *"
-pm2 logs netinventory --lines 5 --nostream     # erwartet: -> an Sammler gesendet
-pm2 save
+(sudo crontab -l 2>/dev/null | grep -v 'polymon/deploy/inventory.sh'; echo "17 6 * * * $HOME/polymon/deploy/inventory.sh 2>&1 | logger -t netinventory") | sudo crontab -
+sudo crontab -l | grep inventory               # zur Kontrolle
 ```
 
-Der erste Lauf startet sofort, danach täglich um 6:17 Uhr. Dazwischen steht `netinventory` in `pm2 list` auf
-`stopped`, das ist richtig so. Läuft pm2 auf diesem Host noch nicht beim Booten an: `pm2 startup`.
+Der Host meldet sich dann täglich um 6:17 Uhr. Kontrolle am nächsten Tag: `journalctl -t netinventory`.
+Dabei läuft ein Skript aus deinem Home als root: Wer deinen Benutzer übernimmt, kann damit auch root werden.
 
-**Fragt `sudo` nach einem Passwort** (oder gibt es kein pm2 auf dem Host), sieht die Inventur ohne root die Apps
-anderer Benutzer nicht, z. B. einen eigenen opencode-Benutzer. Dann statt pm2 in die Crontab von root:
-
-```bash
-sudo crontab -e
-# Zeile ergänzen, USER ersetzen:
-17 6 * * * /home/USER/polymon/deploy/inventory.sh 2>&1 | logger -t netinventory
-```
-
-Testen mit `sudo ~/polymon/deploy/inventory.sh`. Dabei läuft ein Skript aus deinem Home als root: Wer deinen
-Benutzer übernimmt, kann damit auch root werden.
+Lief die Inventur bisher unter pm2, entferne sie dort: `pm2 delete netinventory && pm2 save`.
 
 ## Wenn etwas nicht geht
 
@@ -133,7 +125,7 @@ Benutzer übernimmt, kann damit auch root werden.
 | `error: 404` | `PUSH_URL` muss auf `/api/inventory` enden |
 | `error: 502` | Sammler läuft nicht: `pm2 logs polymon` |
 | keine Meldung zum Senden | `PUSH_URL` oder `PUSH_TOKEN` fehlt in `netinventory.env` |
-| pm2 eines Benutzers fehlt | Ohne root nur das eigene pm2. Ein eigenes `PM2_HOME` (anders als `.pm2`) wird nicht gefunden |
+| pm2 eines Benutzers fehlt | Cron-Zeile muss in der Crontab von root stehen. Ein eigenes `PM2_HOME` (anders als `.pm2`) wird nicht gefunden |
 | pm2-Projekt „nicht geprüft“ | Grund steht auf der Seite Schwachstellen, meist fehlt die Lock-Datei |
 | Analyse schlägt fehl | Schlüssel und Guthaben prüfen, Details: `pm2 logs polymon` |
 
