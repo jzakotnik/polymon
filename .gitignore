@@ -155,3 +155,11 @@ vite.config.ts.timestamp-*
 .nx/cache
 .nx/workspace-data
 .nx/migrate-runs
+
+# polymon
+__pycache__/
+*.db
+*.db-*
+*.env
+inventory-*.md
+venv/

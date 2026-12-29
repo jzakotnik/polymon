@@ -1,0 +1,4 @@
+# Nach /etc/cron.d/netinventory kopieren (Dateiname ohne Punkt, Eigentümer root).
+# Ohne diesen PATH fehlen unter cron Befehle wie ss, ip und runuser.
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+17 6 * * * root set -a; . /etc/netinventory.env; bash /usr/local/bin/netinventory.sh 2>&1 >/dev/null | logger -t netinventory
