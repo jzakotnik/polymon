@@ -23,7 +23,7 @@ ul.w .kritisch .i{color:#ff7475}ul.w .warnung .i{color:var(--mittel)}ul.w .good 
 .pills{display:flex;flex-wrap:wrap;gap:6px}.pill{display:inline-flex;gap:6px;align-items:center;background:var(--card2);border-radius:99px;padding:3px 11px 3px 8px;font-size:13px}
 .pill .i{color:var(--ink2)}.pill.bad{outline:1px solid var(--kritisch)}.pill.bad .i{color:#ff7475}
 .map{overflow-x:auto}.map svg{display:block;margin:auto;width:100%;height:auto}.map svg svg{display:inline;width:22px;margin:0}
-.node rect{fill:var(--card2);stroke:var(--line);stroke-width:1.5}.node text{fill:var(--ink);font-size:14px;font-weight:600}.node .sub{fill:var(--ink2);font-size:12px;font-weight:400}.node .i{color:#8fc0ff}
+.node rect{fill:var(--card2);stroke:var(--line);stroke-width:1.5}.node text{fill:var(--ink);font-size:15px;font-weight:600}.node .sub{fill:var(--ink2);font-size:13px;font-weight:400}.node .i{color:#8fc0ff}
 .node .dot{fill:var(--good)}.node.kritisch .dot{fill:var(--kritisch)}.node.warnung .dot{fill:var(--mittel)}.node.kritisch rect{stroke:var(--kritisch)}a:hover .node rect{stroke:var(--blue)}
 .link{fill:none;stroke:#4a6189;stroke-width:2}.link.dash{stroke-dasharray:5 6}
 .sev>div{display:flex;gap:2px;height:22px}.sev i{min-width:20px;font:600 12px/22px system-ui;text-align:center;color:#0b0b0b}.sev i:last-child{border-radius:0 5px 5px 0}.sev i.kritisch{color:#fff}
