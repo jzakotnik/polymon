@@ -14,7 +14,7 @@ Inventuren enthalten private Netzwerkdetails und gehören nicht ins Repo. Die Te
 
 ## Installieren
 
-Alles im geklonten Ordner, gestartet mit pm2: [docs/installation.md](docs/installation.md)
+Alles im geklonten Ordner, Sammler mit pm2, Push-Skript per Crontab: [docs/installation.md](docs/installation.md)
 
 ## Claude-Analyse
 
