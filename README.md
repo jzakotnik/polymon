@@ -47,9 +47,9 @@ flowchart LR
         pi3["Raspberry Pi 3"]
     end
     subgraph internet["Internet"]
-        s1["Cloud-Server 1"]
-        s2["Cloud-Server 2"]
-        s3["Cloud-Server 3"]
+        s1["wal-demo.de"]
+        s2["fuchs-demo.com"]
+        s3["kauz-demo.dev"]
     end
     subgraph sammler["Sammler (auf einem Server mit Domain)"]
         nginx["nginx<br>HTTPS, Passwort"] --> app["polymon (pm2)<br>127.0.0.1:8420"]
