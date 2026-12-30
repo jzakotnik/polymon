@@ -41,18 +41,29 @@ Die pm2-Projekte werden mit `npm audit` geprüft.
 
 ```mermaid
 flowchart LR
-    subgraph Hosts["Hosts (Pusher)"]
-        cron["cron (root)<br>täglich 6:17"] --> sh["netinventory.sh<br>liest nur"]
+    subgraph lokal["Heimnetz"]
+        pi1["Raspberry Pi 1"]
+        pi2["Raspberry Pi 2"]
+        pi3["Raspberry Pi 3"]
     end
-    subgraph Server["Sammler"]
+    subgraph internet["Internet"]
+        s1["Cloud-Server 1"]
+        s2["Cloud-Server 2"]
+        s3["Cloud-Server 3"]
+    end
+    subgraph sammler["Sammler (auf einem Server mit Domain)"]
         nginx["nginx<br>HTTPS, Passwort"] --> app["polymon (pm2)<br>127.0.0.1:8420"]
         app --> db[("SQLite<br>data/polymon.db")]
     end
-    sh -- "POST /api/inventory<br>Markdown + Bearer-Token" --> nginx
+    lokal == "Inventur per HTTPS + Token" ==> nginx
+    internet == "Inventur per HTTPS + Token" ==> nginx
     browser["Browser"] -- "Passwort" --> nginx
     app -. "nur auf Knopfdruck" .-> claude["Claude API"]
-    sh -. "Paketnamen und Versionen" .-> npm["npm-Registry"]
 ```
+
+Jeder Rechner, ob zu Hause oder im Internet, führt per Cron (root, täglich 6:17) `netinventory.sh` aus und schickt das
+Ergebnis selbst an den Sammler. Im Heimnetz muss dafür nichts von außen erreichbar sein. Für `npm audit` gehen dabei
+Paketnamen und Versionen an die npm-Registry.
 
 Der Sammler ist gleichzeitig auch ein Host und schickt seine eigene Inventur lokal an sich selbst.
 
