@@ -126,6 +126,36 @@ def vuln_bars(hosts):
     ) + "</div>" + severity_legend()
 
 
+def website_table(hosts, now):
+    today = dt.datetime.fromtimestamp(now, TZ).date()
+    rows = []
+    for h in hosts:
+        for domain, site in inventory.websites(h["state"]).items():
+            days, until = None, "–"
+            try:
+                end = dt.date.fromisoformat(site["ablauf"])
+                days, until = (end - today).days, end.strftime("%d.%m.%Y")
+            except ValueError:
+                pass
+            if not site["https"]:
+                level, ico, text, order = "warnung", "alert", "kein HTTPS", -1
+            elif days is None:
+                level, ico, text, order = "unbekannt", "lock", "Ablauf unbekannt", 10 ** 6
+            else:
+                level = "kritisch" if days < 7 else "warnung" if days < 21 else "good"
+                ico, order = ("lock" if level == "good" else "alert"), days
+                text = "abgelaufen" if days < 0 else f"noch {days} {'Tag' if days == 1 else 'Tage'}"
+            rows.append((order, domain, h["name"], until, level, ico, text, site["https"]))
+    if not rows:
+        return "<p class=muted>Noch keine nginx-Sites gemeldet.</p>"
+    body = "".join(
+        f"<tr><td><a href='{'https' if https else 'http'}://{escape(d)}' rel=noreferrer>{escape(d)}</a></td>"
+        f"<td><a href='host?{quote(host)}'>{escape(host)}</a></td><td>{until}</td>"
+        f"<td><span class='ssl {level}'>{icon(ico, 16)}{text}</span></td></tr>"
+        for _, d, host, until, level, ico, text, https in sorted(rows))
+    return f"<div class=tab><table><tr><th>Website</th><th>Host</th><th>SSL gültig bis</th><th>Status</th></tr>{body}</table></div>"
+
+
 class App:
     def __init__(self, store, token, max_age_h=26, analyst=None):
         self.store, self.token, self.max_age_h, self.analyst = store, token, max_age_h, analyst
@@ -207,7 +237,8 @@ class App:
         return self.page("Übersicht", (
             f"{hero}<div class=tiles>{tiles}</div>{heading('globe', 'Netzkarte')}<div class=card>"
             f"{network_map(hosts, self.levels(hosts, now))}</div>{heading('server', 'Hosts')}<div class=grid>"
-            f"{''.join(self.host_card(h, w, now) for h, w in items)}</div><p></p><div class=two>"
+            f"{''.join(self.host_card(h, w, now) for h, w in items)}</div>"
+            f"{heading('lock', 'Websites')}{website_table(hosts, now)}<p></p><div class=two>"
             f"<div class=card>{heading('shield', 'Schwachstellen je App')}{vuln_bars(hosts)}</div>"
             f"<div class=card>{heading('move', 'Änderungen pro Tag')}{bars}</div></div>"
             f"{heading('clock', 'Letzte Änderungen')}<div class=card>{timeline(self.store.changes(limit=25))}</div>"), "./",
