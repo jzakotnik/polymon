@@ -164,7 +164,7 @@ class App:
     def page(self, title, body, here="", refresh=300):
         nav = "".join(f"<a href='{u}'{' class=on' if u == here else ''}>{icon(i, 18)}{t}</a>" for u, i, t in (
             ("./", "server", "Übersicht"), ("schwachstellen", "shield", "Schwachstellen"), ("netz", "wifi", "Netzwerk")))
-        return (f"<!doctype html><html lang=de><meta charset=utf-8><meta name=viewport content='width=device-width'>"
+        return (f"<!doctype html><html lang=de><meta charset=utf-8><meta name=robots content='noindex,nofollow,noarchive,nosnippet'><meta name=viewport content='width=device-width'>"
                 f"<meta http-equiv=refresh content={refresh}><title>{escape(title)} · polymon</title><style>{CSS}</style>"
                 f"<header><b>{icon('pm2', 26)}polymon</b>{nav}</header><main>{body}</main></html>")
 
@@ -338,7 +338,7 @@ def make_server(app, bind, port):
             self.send_response(code)
             for k, v in (("Content-Type", ctype + "; charset=utf-8"), ("Content-Length", str(len(data))),
                          ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff"),
-                         ("Referrer-Policy", "no-referrer"),
+                         ("Referrer-Policy", "no-referrer"), ("X-Robots-Tag", "noindex, nofollow, noarchive, nosnippet"),
                          ("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'")):
                 self.send_header(k, v)
             self.end_headers()
