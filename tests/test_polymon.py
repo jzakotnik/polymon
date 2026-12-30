@@ -272,6 +272,7 @@ class Web(Base):
         self.req("POST", "/api/inventory", SAMPLE.encode())
         self.assertIn("Neu analysieren", self.req("GET", "/")[1])
         self.assertIn("Letzte Inventur: ", self.req("GET", "/")[1])
+        self.assertIn("<meta name=robots content='noindex,nofollow", self.req("GET", "/")[1])
         self.assertEqual(self.req("POST", "/analyse")[0], 403)
         self.assertEqual(self.req("POST", "/analyse", **{"Sec-Fetch-Site": "cross-site"})[0], 403)
         self.assertEqual(calls, [])
