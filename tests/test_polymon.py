@@ -112,6 +112,20 @@ class Diff(Base):
         db.close()
 
 
+class Websites(unittest.TestCase):
+    def test_domains_and_expiry(self):
+        nginx = {"a.example www.a.example [443(ssl)]": {"Zertifikat": "a.example"},
+                 "a.example www.a.example [80]": {"Zertifikat": ""},
+                 "plain.example [80]": {"Zertifikat": ""}, "x.wild.example [443(ssl)] #2": {"Zertifikat": "other"},
+                 "_ 10.0.0.1 localhost [80]": {"Zertifikat": ""}}
+        certs = {"a.example": {"Domains": "a.example www.a.example", "Ablauf": "2027-01-10"},
+                 "w": {"Domains": "*.wild.example", "Ablauf": "2027-02-01"}}
+        got = inventory.websites({"nginx": {"data": nginx}, "zertifikate": {"data": certs}})
+        self.assertEqual({k: (v["https"], v["ablauf"]) for k, v in got.items()},
+                         {"a.example": (True, "2027-01-10"), "plain.example": (False, ""),
+                          "x.wild.example": (True, "2027-02-01")})
+
+
 class SameName(Base):
     def push(self, name, ip, ts, mid=None):
         text = SAMPLE.replace("# testpi", f"# {name}", 1).replace("192.0.2.10", ip)
@@ -181,7 +195,7 @@ class Web(Base):
     def test_push_and_pages(self):
         code, body = self.req("POST", "/api/inventory", SAMPLE.encode(), **{"X-Host": "testpi"})
         self.assertEqual((code, json.loads(body)["host"]), (200, "testpi"))
-        for path, text in (("/", "testpi"), ("/host?testpi", "Offene Ports"), ("/netz", "Drucker"),
+        for path, text in (("/", "https://demo.example"), ("/host?testpi", "Offene Ports"), ("/netz", "Drucker"),
                            ("/schwachstellen", "lodash"), ("/roh?testpi", "# testpi"), ("/api/status", "warnungen")):
             code, body = self.req("GET", path)
             self.assertEqual(code, 200, path)

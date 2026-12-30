@@ -303,6 +303,37 @@ def _diff_clients(old, new):
     return out
 
 
+DOMAIN = re.compile(r"(?=.*[a-z])[a-z0-9-]+(\.[a-z0-9-]+)+")
+
+
+def websites(state):
+    """Domains aus den nginx-Blöcken mit HTTPS-Status und Ablaufdatum des Zertifikats (ISO, sonst "")."""
+    data = lambda c: (state.get(c) or {}).get("data") or {}
+    certs, sites = data("zertifikate"), {}
+    for key, v in data("nginx").items():
+        m = re.match(r"(.*) \[(.*)\]( #\d+)?$", key)
+        if not m:
+            continue
+        ssl = "(ssl)" in m[2]
+        for name in m[1].lower().split():
+            if not DOMAIN.fullmatch(name):  # _, localhost, IP-Adressen, Muster
+                continue
+            site = sites.setdefault(name, {"https": False, "cert": ""})
+            if ssl:
+                site["https"] = True
+                site["cert"] = v.get("Zertifikat") or site["cert"]
+    for name, site in sites.items():
+        cert = certs.get(site["cert"])
+        if not cert:
+            wild = "*." + name.partition(".")[2]
+            cert = next((c for c in certs.values() if {name, wild} & set(c["Domains"].split())), None)
+        site["ablauf"] = cert["Ablauf"] if cert and site["https"] else ""
+    for name in [n for n in sites if n.startswith("www.")]:
+        if sites.get(name[4:]) == sites[name]:  # www.x und x zeigen dasselbe
+            del sites[name]
+    return sites
+
+
 def merge(state, parsed, ts, root):
     """Neuen Stand in state übernehmen, Änderungen zurückgeben."""
     state, changes = dict(state), []
