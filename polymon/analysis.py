@@ -9,7 +9,7 @@ import time
 
 from . import inventory
 
-MODEL = "claude-opus-5-6"
+MODEL = "claude-sonnet-5-6"
 # Schlüssel im JSON, Überschrift im Dashboard, Icon, wozu das Thema da ist
 TOPICS = (
     ("infrastruktur", "Infrastruktur", "server", "Hosts, Platte, RAM, Temperatur, Netzwerk, fehlende Inventuren"),

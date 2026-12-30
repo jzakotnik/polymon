@@ -285,7 +285,7 @@ class Web(Base):
         self.assertIn("SSL</dt><dd>Satz &lt;eins&gt;.</dd>", page)
         self.assertIn("Docker</dt><dd>Satz zwei.</dd>", page)
         self.assertEqual(calls[0]["output_config"]["format"]["type"], "json_schema")
-        self.assertEqual((calls[0]["model"], calls[0]["fallbacks"]), ("claude-opus-5-6", "default"))
+        self.assertEqual((calls[0]["model"], calls[0]["fallbacks"]), ("claude-sonnet-5-6", "default"))
         self.assertIn("192.0.2.10", calls[0]["messages"][0]["content"])
         page = click()
         self.assertIn("Satz zwei", page)
