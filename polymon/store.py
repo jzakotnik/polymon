@@ -1,6 +1,7 @@
 """SQLite-Ablage: Rohdaten, aktueller Stand und Änderungen pro Host."""
 import json
 import os
+import re
 import sqlite3
 import threading
 from contextlib import closing
@@ -24,6 +25,12 @@ CREATE TABLE IF NOT EXISTS meta(name TEXT PRIMARY KEY, wert TEXT NOT NULL);
 
 class Outdated(ValueError):
     pass
+
+
+def _os_name(system):
+    """Der Hostname laut System-Abschnitt, so geschrieben wie ein gemeldeter Name."""
+    words = ((system or {}).get("Host") or {}).get("Wert", "").split()
+    return re.sub(r"[^A-Za-z0-9._-]", "-", words[0]) if words else ""
 
 
 class Store:
@@ -67,19 +74,59 @@ class Store:
             name, n = f"{base}-{n}", n + 1
         return name
 
+    def _twins(self, db, host, reported, mid, parsed):
+        """Andere Einträge, die derselbe Rechner sind, z. B. von vor dem Setzen von INVENTORY_NAME.
+        Gleich sein muss der Hostname, dazu die Kennung oder eine öffentliche IP, und nichts davon darf
+        widersprechen. Zwei verschiedene selbst vergebene Namen bleiben immer getrennt.
+        Gibt (Name, ist selbst vergeben) zurück, die neuesten zuerst."""
+        mine, ips = _os_name(parsed["system"]), inventory.public_ips(parsed["netz"])
+        known = {r["name"]: r for r in db.execute("SELECT * FROM ident")}
+        out = []
+        for row in db.execute("SELECT name, state FROM hosts WHERE name<>? ORDER BY last_seen DESC", (host,)):
+            state, ident = json.loads(row["state"]), known.get(row["name"])
+            if not mine or _os_name((state.get("system") or {}).get("data")) != mine:
+                continue
+            old_mid = ident["mid"] if ident else None
+            old_ips = inventory.public_ips((state.get("netz") or {}).get("data"))
+            if (mid and old_mid and mid != old_mid) or (ips and old_ips and not ips & old_ips):
+                continue
+            if not (mid and mid == old_mid) and not ips & old_ips:
+                continue
+            custom = (ident["reported"] if ident else row["name"]) != mine
+            if not (custom and reported != mine):
+                out.append((row["name"], custom))
+        return out
+
     def add(self, reported, text, ts):
         parsed = inventory.parse(text)
         root = "root-Rechte: ja" in text[:500]
         mid = inventory.machine_id(text)
         with self.lock, closing(self._db()) as db, db:
             host = self._resolve(db, reported, mid, parsed)
-            row = db.execute("SELECT * FROM hosts WHERE name=?", (host,)).fetchone()
+            twins = self._twins(db, host, reported, mid, parsed)
+            custom = [name for name, c in twins if c]
+            if custom and reported == _os_name(parsed["system"]):
+                # Ein selbst vergebener Name gewinnt gegen den Hostnamen, sonst springt der Eintrag hin und her.
+                old = [host] + [name for name, _ in twins if name != custom[0]]
+                host = custom[0]
+            else:
+                old = [name for name, _ in twins]
+            get = lambda name: db.execute("SELECT * FROM hosts WHERE name=?", (name,)).fetchone()
+            old = [r for r in map(get, old) if r]
+            row = get(host) or max(old, key=lambda r: r["last_seen"], default=None)
             if row and ts <= row["last_seen"]:
                 raise Outdated(f"{host}: es gibt schon eine neuere Inventur")
             state, changes = inventory.merge(json.loads(row["state"]) if row else {}, parsed, ts, root)
             if not row:
                 changes = [{"kategorie": "system", "art": "neu", "was": f"Host {host}", "alt": "",
                             "neu": "erste Inventur"}]
+            for r in old:  # Verlauf mitnehmen, alten Eintrag entfernen
+                db.execute("UPDATE changes SET host=? WHERE host=?", (host, r["name"]))
+                db.execute("UPDATE snapshots SET host=? WHERE host=?", (host, r["name"]))
+                db.execute("DELETE FROM hosts WHERE name=?", (r["name"],))
+                db.execute("DELETE FROM ident WHERE name=?", (r["name"],))
+                changes.append({"kategorie": "system", "art": "geändert", "was": "Doppelten Eintrag zusammengelegt",
+                                "alt": r["name"], "neu": host})
             db.execute("INSERT OR REPLACE INTO hosts VALUES(?,?,?)", (host, ts, json.dumps(state)))
             db.execute("INSERT INTO ident VALUES(?,?,?) ON CONFLICT(name) DO UPDATE SET mid=COALESCE(excluded.mid, mid)",
                        (host, reported, mid))
