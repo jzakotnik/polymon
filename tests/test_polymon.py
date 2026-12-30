@@ -161,6 +161,37 @@ class SameName(Base):
         self.assertEqual(self.names(), ["web-5.6.7.8"])
 
 
+class SamePlace(Base):
+    """Derselbe Rechner unter zwei Namen wird zu einem Eintrag."""
+
+    def inv(self, ip="8.8.4.4", mid="abcdef0123456789"):
+        text = SAMPLE.replace("192.0.2.10/24", f"{ip}/24")
+        return text.replace("root-Rechte: ja", f"root-Rechte: ja  ·  Kennung: {mid}") if mid else text
+
+    def names(self):
+        return [h["name"] for h in self.store.hosts()]
+
+    def test_renamed_server_keeps_history_and_stays_one(self):
+        self.store.add("testpi", self.inv(), 1000)
+        self.assertEqual(self.store.add("example.com", self.inv(), 2000)[0], "example.com")
+        self.assertEqual(self.names(), ["example.com"])
+        self.assertIn("erste Inventur", [c["neu"] for c in self.store.changes("example.com")])
+        # ein zweiter Job ohne INVENTORY_NAME landet beim selben Eintrag
+        self.assertEqual(self.store.add("testpi", self.inv(), 3000)[0], "example.com")
+        self.assertEqual(self.names(), ["example.com"])
+
+    def test_old_entry_without_id_is_matched_by_public_ip(self):
+        self.store.add("testpi", self.inv(mid=None), 1000)
+        self.store.add("example.com", self.inv(), 2000)
+        self.assertEqual(self.names(), ["example.com"])
+
+    def test_stays_separate(self):
+        self.store.add("eins.example", self.inv(), 1000)
+        self.store.add("zwei.example", self.inv(), 2000)  # zwei selbst vergebene Namen
+        self.store.add("drei.example", self.inv(ip="9.9.9.9", mid="1111111111111111"), 3000)
+        self.assertEqual(self.names(), ["drei.example", "eins.example", "zwei.example"])
+
+
 class Warn(Base):
     def test_warnings(self):
         now = 1798550000  # 29.12.2026

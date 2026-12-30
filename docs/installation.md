@@ -117,6 +117,13 @@ Dabei läuft ein Skript aus deinem Home als root: Wer deinen Benutzer übernimmt
 
 Lief die Inventur bisher unter pm2, entferne sie dort: `pm2 delete netinventory && pm2 save`.
 
+### Ein Rechner taucht doppelt auf
+
+Meldet sich ein Rechner unter einem neuen Namen (meist nach dem Setzen von `INVENTORY_NAME`), legt der Sammler den
+alten Eintrag samt Verlauf mit dem neuen zusammen. Er erkennt ihn am Hostnamen und dazu an der Maschinen-Kennung oder
+der öffentlichen IP. Zwei verschiedene selbst vergebene Namen bleiben getrennt; dann den alten Eintrag auf dem Sammler
+löschen: `python3 -m polymon --db data/polymon.db remove NAME`.
+
 ### Zwei Rechner mit gleichem Namen
 
 Der Sammler hält sie an der öffentlichen IP oder an einer Kennung auseinander (ein Hash der machine-id) und hängt die
