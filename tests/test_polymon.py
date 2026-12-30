@@ -221,7 +221,7 @@ class Web(Base):
                 bad = len(calls) > 1
                 out = json.dumps({"type": "error", "error": {"type": "authentication_error", "message": "x"}} if bad else {
                     "id": "m", "type": "message", "role": "assistant", "model": "m", "stop_sequence": None,
-                    "stop_reason": "end_turn", "content": [{"type": "text", "text": "Satz <eins>. Satz zwei."}],
+                    "stop_reason": "end_turn", "content": [{"type": "text", "text": json.dumps({"ssl": "Satz <eins>.", "docker": "Satz zwei."})}],
                     "usage": {"input_tokens": 1, "output_tokens": 1}}).encode()
                 self.send_response(401 if bad else 200)
                 self.send_header("Content-Type", "application/json")
@@ -250,7 +250,10 @@ class Web(Base):
                 pass
             return self.req("GET", "/")[1]
 
-        self.assertIn("Satz &lt;eins&gt;. Satz zwei.", click())
+        page = click()
+        self.assertIn("SSL</dt><dd>Satz &lt;eins&gt;.</dd>", page)
+        self.assertIn("Docker</dt><dd>Satz zwei.</dd>", page)
+        self.assertEqual(calls[0]["output_config"]["format"]["type"], "json_schema")
         self.assertEqual((calls[0]["model"], calls[0]["fallbacks"]), ("claude-opus-5-6", "default"))
         self.assertIn("192.0.2.10", calls[0]["messages"][0]["content"])
         page = click()

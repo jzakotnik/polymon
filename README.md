@@ -97,7 +97,7 @@ It sends when `PUSH_URL` and `PUSH_TOKEN` are set. `deploy/inventory.sh` loads t
 | `inventory.py` | Parses the Markdown, compares it with the last state, derives warnings and websites |
 | `store.py` | SQLite: state per host, changes, the last 90 raw inventories |
 | `graphics.py`, `style.css` | Network map, rings, bars and icons as inline SVG |
-| `analysis.py` | Two sentences from Claude on the situation |
+| `analysis.py` | One sentence per topic from Claude on the situation |
 
 For every inventory: check the token, identify the machine (by an ID or the public IP if hostnames are identical),
 compare with the last state, save the changes.
