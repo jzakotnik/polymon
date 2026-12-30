@@ -1,47 +1,49 @@
 # polymon
 
-Ein kleines, selbst gehostetes Monitoring für Raspberry Pis, Cloud-Server und das Heimnetz. Jeder Rechner schickt
-einmal am Tag eine Inventur an einen zentralen Sammler. Der zeigt im Browser, wie es allen geht, was sich geändert hat
-und worum du dich kümmern solltest.
+A small, self-hosted monitor for Raspberry Pis, cloud servers and the home network. Once a day every machine sends an
+inventory to a central collector. The collector shows in your browser how everything is doing, what has changed and
+what you should take care of.
 
-- **Keine Agenten, keine offenen Ports auf den Hosts.** Ein Bash-Skript, ein Cron-Eintrag, ein HTTPS-POST.
-- **Schlank.** Python-Standardbibliothek und SQLite. Ein Paket (`anthropic`) nur für die optionale Claude-Analyse.
-- **Ein Ordner.** Code, Einstellungen und Daten liegen im geklonten Repo, der Sammler läuft unter pm2.
+- **No agents, no open ports on the hosts.** One Bash script, one cron entry, one HTTPS POST.
+- **Lightweight.** Python standard library and SQLite. One package (`anthropic`), only for the optional Claude analysis.
+- **One folder.** Code, settings and data live in the cloned repo, the collector runs under pm2.
 
-## So sieht es aus
+The dashboard itself and the installation guide are currently in German.
 
-Alle Bilder zeigen erfundene Daten.
+## What it looks like
 
-![Übersicht mit Gesamtstatus, Claude-Analyse und Kennzahlen](docs/images/uebersicht.png)
+All pictures show made-up data.
 
-### Netzkarte
-Internet, Cloud-Server, Router, UniFi-Switches und Access Points und die Hosts. Gestrichelt ist Funk, die Punkte zeigen
-den Zustand.
+![Overview with overall status, Claude analysis and key figures](docs/images/uebersicht.png)
 
-![Netzkarte von links nach rechts](docs/images/netzkarte.png)
+### Network map
+Internet, cloud servers, router, UniFi switches and access points, and the hosts. Dashed lines are wireless, the dots
+show the state.
+
+![Network map from left to right](docs/images/netzkarte.png)
 
 ### Hosts
-Platte, RAM, Last und Temperatur, dazu die Apps (Docker, Podman, pm2) und alle Hinweise.
+Disk, RAM, load and temperature, plus the apps (Docker, Podman, pm2) and all notes.
 
-![Karten pro Host](docs/images/hosts.png)
+![One card per host](docs/images/hosts.png)
 
-### Websites und SSL
-Alle Domains aus nginx mit dem Ablaufdatum des Zertifikats, die dringendsten zuerst.
+### Websites and SSL
+All domains from nginx with the certificate's expiry date, the most urgent first.
 
-![Liste der Websites mit SSL-Ablaufdatum](docs/images/websites.png)
+![List of websites with SSL expiry dates](docs/images/websites.png)
 
-### Schwachstellen und Verlauf
-Die pm2-Projekte werden mit `npm audit` geprüft.
+### Vulnerabilities and history
+The pm2 projects are checked with `npm audit`.
 
-![Schwachstellen je App und Änderungen pro Tag](docs/images/verlauf.png)
+![Vulnerabilities per app and changes per day](docs/images/verlauf.png)
 
-![Seite mit allen verwundbaren Paketen](docs/images/schwachstellen.png)
+![Page with all vulnerable packages](docs/images/schwachstellen.png)
 
-## Architektur
+## Architecture
 
 ```mermaid
 flowchart LR
-    subgraph lokal["Heimnetz"]
+    subgraph local["Home network"]
         pi1["Raspberry Pi 1"]
         pi2["Raspberry Pi 2"]
         pi3["Raspberry Pi 3"]
@@ -51,136 +53,139 @@ flowchart LR
         s2["fuchs-demo.com"]
         s3["kauz-demo.dev"]
     end
-    subgraph sammler["Sammler (auf einem Server mit Domain)"]
-        nginx["nginx<br>HTTPS, Passwort"] --> app["polymon (pm2)<br>127.0.0.1:8420"]
+    subgraph collector["Collector (on a server with a domain)"]
+        nginx["nginx<br>HTTPS, password"] --> app["polymon (pm2)<br>127.0.0.1:8420"]
         app --> db[("SQLite<br>data/polymon.db")]
     end
-    lokal == "Inventur per HTTPS + Token" ==> nginx
-    internet == "Inventur per HTTPS + Token" ==> nginx
-    browser["Browser"] -- "Passwort" --> nginx
-    app -. "nur auf Knopfdruck" .-> claude["Claude API"]
+    local == "Inventory via HTTPS + token" ==> nginx
+    internet == "Inventory via HTTPS + token" ==> nginx
+    browser["Browser"] -- "password" --> nginx
+    app -. "only at the push of a button" .-> claude["Claude API"]
 ```
 
-Jeder Rechner, ob zu Hause oder im Internet, führt per Cron (root, täglich 6:17) `netinventory.sh` aus und schickt das
-Ergebnis selbst an den Sammler. Im Heimnetz muss dafür nichts von außen erreichbar sein. Für `npm audit` gehen dabei
-Paketnamen und Versionen an die npm-Registry.
+Every machine, whether at home or on the internet, runs `netinventory.sh` via cron (root, daily at 6:17) and sends the
+result to the collector itself. Nothing in the home network has to be reachable from outside. For `npm audit`, package
+names and versions go to the npm registry.
 
-Der Sammler ist gleichzeitig auch ein Host und schickt seine eigene Inventur lokal an sich selbst.
+The collector is also a host and sends its own inventory to itself locally.
 
-### Der Pusher: `netinventory.sh`
+### The pusher: `netinventory.sh`
 
-Er liest nur und ändert nichts am Rechner. Heraus kommt ein Markdown-Dokument mit diesen Abschnitten:
+It only reads and changes nothing on the machine. The output is a Markdown document with these sections:
 
-| Bereich | Inhalt |
+| Area | Content |
 |---|---|
-| System, Netzwerk | Modell, OS, Kernel, RAM, Platte, Temperatur, IP-Adressen, Nachbarn |
-| Apps | Docker, Podman / UniFi OS Server, pm2 aller Benutzer |
-| Sicherheit | `npm audit` / `pnpm audit` der pm2-Projekte, offene Ports, Updates, fail2ban, SSH-Einstellungen, letzte Logins |
-| Dienste | systemd-Dienste und Timer, Cron |
-| Web | nginx-Sites, certbot-Zertifikate |
-| Heimnetz | UniFi-Geräte und -Clients (nur mit `UNIFI_API_KEY`) |
+| System, network | Model, OS, kernel, RAM, disk, temperature, IP addresses, neighbors |
+| Apps | Docker, Podman / UniFi OS Server, pm2 of all users |
+| Security | `npm audit` / `pnpm audit` of the pm2 projects, open ports, updates, fail2ban, SSH settings, recent logins |
+| Services | systemd services and timers, cron |
+| Web | nginx sites, certbot certificates |
+| Home network | UniFi devices and clients (only with `UNIFI_API_KEY`) |
 
-Vor dem Senden macht er Passwörter und Tokens in Cron-Zeilen und Befehlen unkenntlich. Das ist ein Filter nach Mustern
-und keine Garantie. Du kannst das Skript auch ohne Sammler benutzen:
+Before sending, it masks passwords and tokens in cron lines and commands. This is a pattern-based filter and not a
+guarantee. You can also use the script without a collector:
 
     sudo bash netinventory.sh | less
 
-Er sendet, wenn `PUSH_URL` und `PUSH_TOKEN` gesetzt sind. `deploy/inventory.sh` lädt sie aus `netinventory.env`.
+It sends when `PUSH_URL` and `PUSH_TOKEN` are set. `deploy/inventory.sh` loads them from `netinventory.env`.
 
-### Der Sammler: `polymon/`
+### The collector: `polymon/`
 
-| Datei | Aufgabe |
+| File | Job |
 |---|---|
-| `web.py` | HTTP-Server: nimmt Inventuren an und rendert die Seiten ohne JavaScript |
-| `inventory.py` | Markdown einlesen, mit dem letzten Stand vergleichen, Warnungen und Websites ableiten |
-| `store.py` | SQLite: Stand je Host, Änderungen, die letzten 90 Rohdaten |
-| `graphics.py`, `style.css` | Netzkarte, Ringe, Balken und Icons als Inline-SVG |
-| `analysis.py` | Zwei Sätze von Claude zur Lage |
+| `web.py` | HTTP server: accepts inventories and renders the pages without JavaScript |
+| `inventory.py` | Parses the Markdown, compares it with the last state, derives warnings and websites |
+| `store.py` | SQLite: state per host, changes, the last 90 raw inventories |
+| `graphics.py`, `style.css` | Network map, rings, bars and icons as inline SVG |
+| `analysis.py` | Two sentences from Claude on the situation |
 
-Ablauf bei jeder Inventur: Token prüfen, Rechner erkennen (bei gleichem Hostnamen über eine Kennung oder die
-öffentliche IP), mit dem letzten Stand vergleichen, Änderungen speichern.
+For every inventory: check the token, identify the machine (by an ID or the public IP if hostnames are identical),
+compare with the last state, save the changes.
 
-**Was als Änderung zählt:** Laufzeiten, RAM und zufällige Ports werden nicht gemeldet. WLAN-Clients dürfen wandern und
-schlafen. Kann etwas nicht gelesen werden, bleibt der letzte Stand mit Datum stehen.
+**What counts as a change:** Uptimes, RAM and random ports are not reported. Wi-Fi clients may roam and sleep. If
+something cannot be read, the last state is kept with its date.
 
-**Wann gewarnt wird:** Platte ab 85 % (kritisch ab 95 %), Temperatur ab 75 °C, abgestürzte Apps und Dienste, Zertifikate
-unter 21 Tagen (kritisch unter 7), kritische und hohe Schwachstellen, nötiger Neustart, keine Inventur seit 26 Stunden.
+**When it warns:** disk at 85 % or more (critical from 95 %), temperature from 75 °C, crashed apps and services,
+certificates with less than 21 days left (critical below 7), critical and high vulnerabilities, a required reboot, no
+inventory for 26 hours.
 
-### Adressen
+### URLs
 
-| Adresse | Inhalt |
+| URL | Content |
 |---|---|
-| `/` | Übersicht |
-| `/schwachstellen`, `/netz` | Schwachstellen, Netzwerk mit allen Clients |
-| `/host?NAME`, `/roh?NAME` | Details und letzte Rohdaten eines Hosts |
-| `/api/status` | Warnungen aller Hosts als JSON |
-| `POST /api/inventory` | Inventur annehmen (Token) |
+| `/` | Overview |
+| `/schwachstellen`, `/netz` | Vulnerabilities, network with all clients |
+| `/host?NAME`, `/roh?NAME` | Details and latest raw data of a host |
+| `/api/status` | Warnings of all hosts as JSON |
+| `POST /api/inventory` | Accept an inventory (token) |
 
-## Installieren
+## Installation
 
-Du brauchst einen Server mit Domain, Python ab 3.10, pm2 und nginx. Kurz gefasst:
+You need a server with a domain, Python 3.10 or newer, pm2 and nginx. In short:
 
 ```bash
-# auf dem Sammler
+# on the collector
 git clone https://github.com/jzakotnik/polymon ~/polymon && cd ~/polymon
 install -m 600 deploy/polymon.env.example polymon.env
 sed -i "s/=TOKEN/=$(openssl rand -hex 32)/" polymon.env
 pm2 start deploy/start.sh --name polymon && pm2 save
-# dann nginx mit Passwort und HTTPS davor (siehe Anleitung)
+# then put nginx with a password and HTTPS in front (see the guide)
 
-# auf jedem Host
+# on every host
 git clone https://github.com/jzakotnik/polymon ~/polymon && cd ~/polymon
 install -m 600 deploy/netinventory.env.example netinventory.env   # PUSH_URL, PUSH_TOKEN
-sudo deploy/inventory.sh                                          # Test
+sudo deploy/inventory.sh                                          # test
 (sudo crontab -l 2>/dev/null | grep -v 'polymon/deploy/inventory.sh'; echo "17 6 * * * $HOME/polymon/deploy/inventory.sh 2>&1 | logger -t netinventory") | sudo crontab -
 ```
 
-**Die vollständige Anleitung** mit nginx, certbot, pm2-Autostart und Fehlersuche steht in
-[docs/installation.md](docs/installation.md).
+**The full guide** with nginx, certbot, pm2 autostart and troubleshooting is in
+[docs/installation.md](docs/installation.md) (German).
 
-Aktualisieren: `git pull`, auf dem Sammler danach `pm2 restart polymon`.
+Updating: `git pull`, then `pm2 restart polymon` on the collector.
 
-## Einstellungen
+## Settings
 
-Sammler, in `polymon.env`:
+Collector, in `polymon.env`:
 
-| Variable | Standard | Bedeutung |
+| Variable | Default | Meaning |
 |---|---|---|
-| `POLYMON_TOKEN` | – | Pflicht, mindestens 16 Zeichen |
-| `ANTHROPIC_API_KEY` | – | schaltet die Claude-Analyse frei |
-| `POLYMON_DB` | `data/polymon.db` | SQLite-Datei |
-| `POLYMON_BIND`, `POLYMON_PORT` | `127.0.0.1`, `8420` | Adresse |
-| `POLYMON_MAX_AGE_H` | `26` | ab wann ein Host als überfällig gilt |
-| `POLYMON_KEEP` | `90` | aufbewahrte Rohdaten pro Host |
+| `POLYMON_TOKEN` | – | Required, at least 16 characters |
+| `ANTHROPIC_API_KEY` | – | Enables the Claude analysis |
+| `POLYMON_DB` | `data/polymon.db` | SQLite file |
+| `POLYMON_BIND`, `POLYMON_PORT` | `127.0.0.1`, `8420` | Listen address |
+| `POLYMON_MAX_AGE_H` | `26` | After how many hours a host counts as overdue |
+| `POLYMON_KEEP` | `90` | Raw inventories kept per host |
 
 Hosts, in `netinventory.env`:
 
-| Variable | Bedeutung |
+| Variable | Meaning |
 |---|---|
-| `PUSH_URL`, `PUSH_TOKEN` | Ziel und Token des Sammlers |
-| `INVENTORY_NAME` | Name im Dashboard statt des Hostnamens, z. B. die Domain |
-| `UNIFI_API_KEY`, `UNIFI_URL` | UniFi-Daten, nur auf dem Host mit UniFi OS Server |
-| `AUDIT=0` | `npm audit` abschalten |
+| `PUSH_URL`, `PUSH_TOKEN` | The collector's address and token |
+| `INVENTORY_NAME` | Name in the dashboard instead of the hostname, e.g. the domain |
+| `UNIFI_API_KEY`, `UNIFI_URL` | UniFi data, only on the host running UniFi OS Server |
+| `AUDIT=0` | Turn off `npm audit` |
 
-## Sicherheit und Datenschutz
+## Security and privacy
 
-- Die Inventuren beschreiben dein Netz sehr genau. Betreibe das Dashboard **nur mit HTTPS und Passwort**; die App
-  selbst hat keine Anmeldung und lauscht deshalb nur auf `127.0.0.1`.
-- Das Token berechtigt zum Senden. Es liegt in Dateien mit Rechten `600`, die nicht eingecheckt werden.
-- Der Cron-Job führt ein Skript aus deinem Home als root aus. Wer deinen Benutzer übernimmt, kann damit auch root werden.
-- Nach außen gehen: Paketnamen und Versionen an die npm-Registry (abschaltbar) und, nur beim Klick auf „Neu
-  analysieren“, der komplette Stand samt IP-Adressen und Gerätenamen an die Claude API.
-- Echte Inventuren gehören nicht ins Repo. Alle Test- und Bilddaten sind erfunden.
+- The inventories describe your network in great detail. Run the dashboard **only with HTTPS and a password**; the app
+  itself has no login and therefore listens only on `127.0.0.1`.
+- The token allows sending. It is stored in files with mode `600` that are not committed.
+- The cron job runs a script from your home directory as root. Whoever takes over your user can therefore also become
+  root.
+- What leaves your machines, besides the inventory sent to your own collector: package names and versions go to the npm
+  registry (can be turned off), and, only when you click "Neu analysieren" (analyze again), the complete state including
+  IP addresses and device names goes to the Claude API.
+- Real inventories don't belong in the repo. All test and picture data is made up.
 
-## Entwickeln
+## Development
 
     POLYMON_TOKEN=$(openssl rand -hex 32) python3 -m polymon serve     # http://127.0.0.1:8420
-    python3 -m polymon import ~/inventory-*.md                          # vorhandene Dateien einlesen
-    python3 -m polymon remove HOST                                      # Host samt Verlauf löschen
-    python3 -m unittest                                                 # Tests
+    python3 -m polymon import ~/inventory-*.md                          # read existing files
+    python3 -m polymon remove HOST                                      # delete a host and its history
+    python3 -m unittest                                                 # tests
 
-Für die Befehle mit der Datenbank des Sammlers `--db data/polymon.db` vor `import` oder `remove` setzen.
+To run `import` or `remove` against the collector's database, put `--db data/polymon.db` in front of them.
 
-## Lizenz
+## License
 
 [MIT](LICENSE)
