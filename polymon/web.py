@@ -210,8 +210,9 @@ class App:
         upd = f"<span class=pill>{icon('update', 15)}{escape(upd)} Updates</span>" if upd not in ("", "0") else ""
         return (f"<div class=card><div class=top><span class=badge>{icon(host_icon(h), 24)}</span><div>"
                 f"<h3><a href='host?{quote(h['name'])}'>{escape(h['name'])}</a></h3><div class=muted>{escape(sub)}</div></div>"
-                f"<span class=muted title='{when(h['last_seen'])}'>{ago(h['last_seen'], now)}</span></div>"
-                f"{gauges(h)}{app_pills(h)}{warn_list(w)}{'<p></p>' + upd if upd else ''}</div>")
+                f"</div>"
+                f"{gauges(h)}{app_pills(h)}{warn_list(w)}{'<p></p>' + upd if upd else ''}"
+                f"<div class='muted seen'>{icon('clock', 14)}Letzte Inventur: {when(h['last_seen'])} · {ago(h['last_seen'], now)}</div></div>")
 
     def overview(self):
         now, hosts = time.time(), self.store.hosts()

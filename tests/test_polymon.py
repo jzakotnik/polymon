@@ -271,6 +271,7 @@ class Web(Base):
         self.app.analyst = Analyst(self.store, client, 26)
         self.req("POST", "/api/inventory", SAMPLE.encode())
         self.assertIn("Neu analysieren", self.req("GET", "/")[1])
+        self.assertIn("Letzte Inventur: ", self.req("GET", "/")[1])
         self.assertEqual(self.req("POST", "/analyse")[0], 403)
         self.assertEqual(self.req("POST", "/analyse", **{"Sec-Fetch-Site": "cross-site"})[0], 403)
         self.assertEqual(calls, [])
