@@ -10,6 +10,7 @@ from pathlib import Path
 from urllib.parse import quote, unquote, urlsplit
 from zoneinfo import ZoneInfo
 
+from .analysis import TOPICS
 from . import inventory
 from .graphics import (CAT_ICON, SEVERITIES, day_bars, host_icon, host_ips, icon, network_map, ring,
                        severity_bar, severity_legend)
@@ -179,13 +180,19 @@ class App:
 
     def analysis(self, now):
         a = self.store.get_meta("analyse") or {}
-        note = ""
-        if a.get("text"):
-            text, note = a["text"], f"Claude, {ago(a['ts'], now)}"
-        elif self.analyst:
-            text = "Noch keine Analyse. Beim Klick geht der Stand aller Hosts an die Claude API."
+        note = f"Claude, {ago(a['ts'], now)}" if a.get("ts") else ""
+        if a.get("themen"):
+            body = "<dl>" + "".join(
+                f"<div><dt>{icon(ic, 16)}{label}</dt><dd>{escape(a['themen'][key])}</dd></div>"
+                for key, label, ic, _ in TOPICS if a["themen"].get(key)) + "</dl>"
         else:
-            text = "Für die Analyse muss ANTHROPIC_API_KEY gesetzt sein."
+            if a.get("text"):  # Analyse aus einer älteren Version
+                text = a["text"]
+            elif self.analyst:
+                text = "Noch keine Analyse. Beim Klick geht der Stand aller Hosts an die Claude API."
+            else:
+                text = "Für die Analyse muss ANTHROPIC_API_KEY gesetzt sein."
+            body = f"<p>{escape(text)}</p>"
         if self.analyst and self.analyst.running:
             button = f"<p class=pill>{icon('clock', 15)}Claude schaut sich alles an …</p>"
         else:
@@ -194,7 +201,7 @@ class App:
         if a.get("fehler"):
             note += f"{' · ' if note else ''}letzter Versuch fehlgeschlagen: {a['fehler']}"
         return (f"<div class='card ai'>{icon('spark', 30)}<div><h3>Worauf du achten solltest</h3>"
-                f"<p>{escape(text)}</p><span class=muted>{escape(note)}</span>{button}</div></div>")
+                f"{body}<span class=muted>{escape(note)}</span>{button}</div></div>")
 
     def host_card(self, h, w, now):
         sy = data(h, "system")
